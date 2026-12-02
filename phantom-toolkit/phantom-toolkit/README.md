@@ -72,6 +72,8 @@ sudo ./sniffer/phantom-sniffer -i eth0 --hex --proto udp
 curl http://localhost:8080/health   # built-in health endpoint
 ```
 
+Static files are served only from inside `--root`. The request path is percent-decoded, then rejected (400) if it does not start with `/` or contains `.`/`..` segments, backslashes or an encoded NUL. It is resolved with `realpath()` and refused (403) if it ends up outside the root, including through symlinks. Tests: `make -C httpd test`.
+
 ### 4. Port Scanner
 ```bash
 # Connect scan (no root needed)

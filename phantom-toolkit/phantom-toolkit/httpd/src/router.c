@@ -1,9 +1,10 @@
 /* router.c */
-#define _POSIX_C_SOURCE 200112L
+#define _POSIX_C_SOURCE 200809L
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
 #include "../include/httpd.h"
+#include "../include/pathsafe.h"
 
 typedef struct { char method[16]; char path[256]; route_handler_t fn; } route_t;
 static route_t g_routes[MAX_ROUTES];
@@ -51,11 +52,14 @@ void router_dispatch(int fd, const http_request_t *req) {
     }
     /* Static file serving */
     if (strcmp(req->method, "GET") == 0 || strcmp(req->method, "HEAD") == 0) {
-        char fullpath[1024];
-        snprintf(fullpath, sizeof(fullpath), "%s%s",
-                 g_httpd_cfg.root, req->path);
-        send_file(fd, fullpath, req);
-        return;
+        char fullpath[4096];
+        switch (resolve_static_path(g_httpd_cfg.root, req->path,
+                                    fullpath, sizeof(fullpath))) {
+            case PATH_OK:        send_file(fd, fullpath, req); return;
+            case PATH_FORBIDDEN: send_error(fd, 403); return;
+            case PATH_NOTFOUND:  send_error(fd, 404); return;
+            default:             send_error(fd, 400); return;
+        }
     }
     send_error(fd, 405);
 }

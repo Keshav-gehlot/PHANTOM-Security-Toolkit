@@ -3,6 +3,8 @@
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
+#include <strings.h>
+#include <sys/socket.h>
 #include <unistd.h>
 #include "../include/httpd.h"
 
@@ -22,8 +24,10 @@ static void parse_query(http_request_t *req) {
     char *q = strchr(req->uri, '?');
     if (q) {
         strncpy(req->query, q + 1, sizeof(req->query) - 1);
-        strncpy(req->path, req->uri, (size_t)(q - req->uri));
-        req->path[q - req->uri] = '\0';
+        size_t plen = (size_t)(q - req->uri);
+        if (plen >= sizeof(req->path)) plen = sizeof(req->path) - 1;
+        memcpy(req->path, req->uri, plen);
+        req->path[plen] = '\0';
     } else {
         strncpy(req->path, req->uri, sizeof(req->path) - 1);
     }
@@ -53,8 +57,12 @@ int parse_request(int fd, http_request_t *req) {
         if (!colon || req->nheaders >= MAX_HEADERS) continue;
         *colon = '\0';
         http_header_t *h = &req->headers[req->nheaders++];
-        strncpy(h->key,   line,    sizeof(h->key) - 1);
-        strncpy(h->value, colon+2, sizeof(h->value) - 1);
+        const char *val = colon + 1;          /* may be the terminator */
+        while (*val == ' ' || *val == '\t') val++;
+        strncpy(h->key,   line, sizeof(h->key) - 1);
+        h->key[sizeof(h->key) - 1] = '\0';
+        strncpy(h->value, val,  sizeof(h->value) - 1);
+        h->value[sizeof(h->value) - 1] = '\0';
     }
 
     /* Body */

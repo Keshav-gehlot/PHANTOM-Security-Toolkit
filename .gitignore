@@ -34,3 +34,4 @@ keylog_*.txt
 *.ncb
 *.sdf
 *.opensdf
+phantom-toolkit/phantom-toolkit/httpd/tests/test_pathsafe

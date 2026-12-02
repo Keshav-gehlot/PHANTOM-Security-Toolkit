@@ -1,0 +1,17 @@
+name: linux-tools
+on:
+  push:
+  pull_request:
+jobs:
+  build-test:
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: phantom-toolkit/phantom-toolkit
+    steps:
+      - uses: actions/checkout@v4
+      - run: sudo apt-get update && sudo apt-get install -y build-essential libpcap-dev
+      - name: Build all Linux tools
+        run: make -B all
+      - name: phantom-httpd tests (path safety unit + end-to-end)
+        run: make -C httpd test

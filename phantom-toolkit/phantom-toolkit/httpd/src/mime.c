@@ -1,5 +1,6 @@
 /* mime.c */
 #include <string.h>
+#include <strings.h>
 #include "../include/httpd.h"
 
 static const struct { const char *ext; const char *mime; } MIME_MAP[] = {
