@@ -1,6 +1,7 @@
 /* resolve.c — iterative resolution from root + CNAME following */
 #include <stdio.h>
 #include <string.h>
+#include <strings.h>
 #include "../include/dns.h"
 
 /* Root nameservers (a–m.root-servers.net) */

@@ -92,6 +92,7 @@ int  dns_query(const char *server, const char *name, uint16_t qtype,
 /* cache.c */
 void         cache_init(void);
 cache_entry_t *cache_get(const char *name, uint16_t type);
+void         cache_dump(void);
 void         cache_put(const char *name, uint16_t type,
                        dns_rr_t *rrs, int nrrs, uint32_t ttl);
 

@@ -9,6 +9,7 @@
  * Restores original ARP tables on SIGINT.
  */
 #define _POSIX_C_SOURCE 200112L
+#define _DEFAULT_SOURCE /* usleep() */
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
