@@ -35,3 +35,4 @@ keylog_*.txt
 *.sdf
 *.opensdf
 phantom-toolkit/phantom-toolkit/httpd/tests/test_pathsafe
+phantom-toolkit/phantom-toolkit/httpd/tests/test_parser

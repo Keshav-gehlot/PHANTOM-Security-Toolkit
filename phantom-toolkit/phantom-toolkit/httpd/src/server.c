@@ -20,17 +20,21 @@ static void *handle_conn(void *arg) {
     conn_t *c = (conn_t *)arg;
     int fd = c->fd;
 
-    /* Connection timeout */
+    /* Backstops: no single recv or send may block longer than CONN_TIMEOUT
+     * (the send one stops a client that never reads from pinning the thread). */
     struct timeval tv = { CONN_TIMEOUT, 0 };
     setsockopt(fd, SOL_SOCKET, SO_RCVTIMEO, &tv, sizeof(tv));
+    setsockopt(fd, SOL_SOCKET, SO_SNDTIMEO, &tv, sizeof(tv));
 
     http_request_t req;
     memset(&req, 0, sizeof(req));
 
-    if (parse_request(fd, &req) == 0) {
+    int rc = parse_request(fd, &req, g_httpd_cfg.header_timeout);
+    g_head_only = strcmp(req.method, "HEAD") == 0;
+    if (rc == 0) {
         router_dispatch(fd, &req);
-    } else {
-        send_error(fd, 400);
+    } else if (rc > 0) {
+        send_error(fd, rc);
     }
 
     free_request(&req);

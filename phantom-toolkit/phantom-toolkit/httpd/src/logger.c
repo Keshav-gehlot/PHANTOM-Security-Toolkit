@@ -16,14 +16,14 @@ void logger_init(const char *path) {
 }
 
 void logger_access(const char *ip, const char *method, const char *uri,
-                   int status, int bytes, const char *ua) {
+                   int status, long long bytes, const char *ua) {
     char timebuf[64];
     time_t t = time(NULL);
     strftime(timebuf, sizeof(timebuf), "%d/%b/%Y:%H:%M:%S +0000", gmtime(&t));
 
     pthread_mutex_lock(&g_mutex);
     FILE *out = g_logfp ? g_logfp : stdout;
-    fprintf(out, "%s - - [%s] \"%s %s HTTP/1.1\" %d %d \"-\" \"%s\"\n",
+    fprintf(out, "%s - - [%s] \"%s %s HTTP/1.1\" %d %lld \"-\" \"%s\"\n",
             ip, timebuf, method, uri, status, bytes, ua ? ua : "-");
     fflush(out);
     pthread_mutex_unlock(&g_mutex);

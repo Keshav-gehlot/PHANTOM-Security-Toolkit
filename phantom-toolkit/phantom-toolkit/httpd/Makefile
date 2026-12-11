@@ -8,14 +8,19 @@ SRCS    = src/main.c src/server.c src/http_parser.c src/router.c \
 $(TARGET): $(SRCS)
 	$(CC) $(CFLAGS) -o $@ $^ $(LDFLAGS)
 
-test: $(TARGET) tests/test_pathsafe
+test: $(TARGET) tests/test_pathsafe tests/test_parser
 	./tests/test_pathsafe
+	./tests/test_parser
 	./tests/test_http.sh ./$(TARGET)
+	timeout 300 ./tests/test_limits.sh ./$(TARGET)   # a hung server fails instead of stalling CI
 
 tests/test_pathsafe: tests/test_pathsafe.c src/pathsafe.c
 	$(CC) $(CFLAGS) -o $@ $^
 
+tests/test_parser: tests/test_parser.c src/http_parser.c
+	$(CC) $(CFLAGS) -o $@ $^
+
 clean:
-	rm -f $(TARGET) tests/test_pathsafe
+	rm -f $(TARGET) tests/test_pathsafe tests/test_parser
 
 .PHONY: clean test
