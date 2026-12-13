@@ -12,6 +12,7 @@
 #define BACKLOG          128
 #define CONN_TIMEOUT     30   /* seconds: body read and per-send backstop */
 #define HEADER_TIMEOUT   10   /* seconds for the whole request line + headers (default) */
+#define MAX_CONNS        64   /* concurrent connections (default); the rest get 503 */
 
 typedef struct {
     char key[256];
@@ -71,6 +72,8 @@ void send_response(int fd, int status, const char *ctype,
                    const uint8_t *body, int blen, const char *extra_headers);
 /* Set per connection thread: when nonzero, responses carry headers only (HEAD). */
 extern __thread int g_head_only;
+/* Peer address of the connection this thread serves (for the access log). */
+extern __thread const char *g_client_ip;
 void send_file(int fd, const char *path, const http_request_t *req);
 void send_error(int fd, int status);
 

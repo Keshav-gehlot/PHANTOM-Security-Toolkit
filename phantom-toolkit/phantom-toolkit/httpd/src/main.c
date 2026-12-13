@@ -7,8 +7,9 @@
 
 static void usage(const char *p) {
     fprintf(stderr,
-        "Usage: %s [--port 8080] [--root ./www] [--log access.log] [--header-timeout 10]\n"
-        "  --header-timeout  seconds a client gets to send the request line and headers (1-300)\n", p);
+        "Usage: %s [--port 8080] [--root ./www] [--log access.log] [--header-timeout 10] [--max-conns 64]\n"
+        "  --header-timeout  seconds a client gets to send the request line and headers (1-300)\n"
+        "  --max-conns       concurrent connections served; more get 503 (1-4096)\n", p);
     exit(1);
 }
 
@@ -18,12 +19,14 @@ int main(int argc, char *argv[]) {
     strncpy(g_httpd_cfg.root, "./www", sizeof(g_httpd_cfg.root)-1);
     strncpy(g_httpd_cfg.access_log, "access.log", sizeof(g_httpd_cfg.access_log)-1);
     g_httpd_cfg.header_timeout = HEADER_TIMEOUT;
+    g_httpd_cfg.max_threads = MAX_CONNS;
 
     static struct option opts[] = {
         {"port",  required_argument, 0, 'p'},
         {"root",  required_argument, 0, 'r'},
         {"log",   required_argument, 0, 'l'},
         {"header-timeout", required_argument, 0, 't'},
+        {"max-conns", required_argument, 0, 'c'},
         {0,0,0,0}
     };
     int opt, idx;
@@ -36,6 +39,12 @@ int main(int argc, char *argv[]) {
                 char *end; long v = strtol(optarg, &end, 10);
                 if (*optarg == '\0' || *end != '\0' || v < 1 || v > 300) usage(argv[0]);
                 g_httpd_cfg.header_timeout = (int)v;
+                break;
+            }
+            case 'c': {
+                char *end; long v = strtol(optarg, &end, 10);
+                if (*optarg == '\0' || *end != '\0' || v < 1 || v > 4096) usage(argv[0]);
+                g_httpd_cfg.max_threads = (int)v;
                 break;
             }
             default: usage(argv[0]);

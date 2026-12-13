@@ -13,12 +13,26 @@
 #include "../include/httpd.h"
 
 httpd_config_t g_httpd_cfg;
+static int g_active;   /* connections being served; only touched with __atomic builtins */
+
+/* Over the cap: a fixed 503, sent non-blocking so a client that never reads
+ * cannot stall the accept loop, then close. */
+static void reject_busy(int fd) {
+    static const char r[] =
+        "HTTP/1.1 503 Service Unavailable\r\nServer: phantom-httpd/1.0\r\n"
+        "Content-Type: text/plain\r\nContent-Length: 12\r\nRetry-After: 1\r\n"
+        "Connection: close\r\n\r\nServer busy\n";
+    ssize_t n = send(fd, r, sizeof(r) - 1, MSG_DONTWAIT | MSG_NOSIGNAL);
+    (void)n;
+    close(fd);
+}
 
 typedef struct { int fd; char ip[INET_ADDRSTRLEN]; } conn_t;
 
 static void *handle_conn(void *arg) {
     conn_t *c = (conn_t *)arg;
     int fd = c->fd;
+    g_client_ip = c->ip;
 
     /* Backstops: no single recv or send may block longer than CONN_TIMEOUT
      * (the send one stops a client that never reads from pinning the thread). */
@@ -40,6 +54,7 @@ static void *handle_conn(void *arg) {
     free_request(&req);
     close(fd);
     free(c);
+    __atomic_sub_fetch(&g_active, 1, __ATOMIC_SEQ_CST);
     return NULL;
 }
 
@@ -63,8 +78,8 @@ void server_run(void) {
     }
 
     signal(SIGPIPE, SIG_IGN);
-    printf("\033[1;33m[HTTPD]\033[0m Listening on port %d, root=%s\n",
-           g_httpd_cfg.port, g_httpd_cfg.root);
+    printf("\033[1;33m[HTTPD]\033[0m Listening on port %d, root=%s, max-conns=%d\n",
+           g_httpd_cfg.port, g_httpd_cfg.root, g_httpd_cfg.max_threads);
 
     while (1) {
         struct sockaddr_in cli;
@@ -72,8 +87,15 @@ void server_run(void) {
         int fd = accept(srv, (struct sockaddr *)&cli, &cli_len);
         if (fd < 0) continue;
 
+        /* Cap concurrent connections: one thread each, so this also caps threads. */
+        if (__atomic_add_fetch(&g_active, 1, __ATOMIC_SEQ_CST) > g_httpd_cfg.max_threads) {
+            __atomic_sub_fetch(&g_active, 1, __ATOMIC_SEQ_CST);
+            reject_busy(fd);
+            continue;
+        }
+
         conn_t *c = malloc(sizeof(conn_t));
-        if (!c) { close(fd); continue; }
+        if (!c) { __atomic_sub_fetch(&g_active, 1, __ATOMIC_SEQ_CST); close(fd); continue; }
         c->fd = fd;
         inet_ntop(AF_INET, &cli.sin_addr, c->ip, sizeof(c->ip));
 
@@ -81,8 +103,13 @@ void server_run(void) {
         pthread_attr_t attr;
         pthread_attr_init(&attr);
         pthread_attr_setdetachstate(&attr, PTHREAD_CREATE_DETACHED);
-        pthread_create(&tid, &attr, handle_conn, c);
+        int err = pthread_create(&tid, &attr, handle_conn, c);
         pthread_attr_destroy(&attr);
+        if (err) {   /* no thread: answer 503 rather than leak the fd and the slot */
+            __atomic_sub_fetch(&g_active, 1, __ATOMIC_SEQ_CST);
+            reject_busy(fd);
+            free(c);
+        }
     }
     close(srv);
 }

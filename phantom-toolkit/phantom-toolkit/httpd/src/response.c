@@ -13,6 +13,7 @@
 #include "../include/pathsafe.h"
 
 __thread int g_head_only = 0;
+__thread const char *g_client_ip = "-";
 
 static const char *status_text(int s) {
     switch (s) {
@@ -31,6 +32,7 @@ static const char *status_text(int s) {
         case 431: return "Request Header Fields Too Large";
         case 500: return "Internal Server Error";
         case 501: return "Not Implemented";
+        case 503: return "Service Unavailable";
         default:  return "Unknown";
     }
 }
@@ -137,7 +139,7 @@ void send_file(int fd, const char *path, const http_request_t *req) {
     }
     close(filefd);
     linger_close_prep(fd);
-    logger_access("client", req->method, req->uri, 200, sent, "-");
+    logger_access(g_client_ip, req->method, req->uri, 200, sent, "-");
 }
 
 void send_error(int fd, int status) {
