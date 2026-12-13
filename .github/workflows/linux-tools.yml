@@ -12,7 +12,11 @@ jobs:
     steps:
       - uses: actions/checkout@v4
       - run: sudo apt-get update && sudo apt-get install -y build-essential libpcap-dev
-      - name: Build all Linux tools
-        run: make -B all
+      - name: Build all Linux tools (warnings are errors)
+        # CC/CXX on the command line override every sub-Makefile. bof-study/vuln.c keeps its
+        # deliberate gets(); that is a linker notice, which -Werror does not cover.
+        run: make -B all CC="gcc -Werror" CXX="g++ -Werror"
       - name: phantom-httpd tests (path safety unit + end-to-end)
         run: make -C httpd test
+      - name: phantom-scan option parsing (loopback only)
+        run: make -C port-scanner test

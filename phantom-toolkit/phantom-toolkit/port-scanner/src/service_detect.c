@@ -55,7 +55,7 @@ void detect_service(uint32_t ip, port_result_t *r) {
     close(fd);
 
     if (buf[0]) {
-        strncpy(r->banner, buf, sizeof(r->banner)-1);
+        snprintf(r->banner, sizeof(r->banner), "%s", buf);
         /* Null-terminate at first newline */
         char *nl = strchr(r->banner, '\n');
         if (nl) *nl = '\0';

@@ -11,4 +11,7 @@ $(TARGET): $(SRCS)
 clean:
 	rm -f $(TARGET)
 
-.PHONY: clean
+.PHONY: test clean
+
+test: $(TARGET)
+	./tests/test_cli.sh ./$(TARGET)

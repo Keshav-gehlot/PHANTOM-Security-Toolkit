@@ -21,8 +21,8 @@ static int iterate_resolve(const char *name, uint16_t qtype,
     if (depth > 20) return -1;
 
     const char *ns = ROOT_SERVERS[0];
-    char current_ns[64];
-    strncpy(current_ns, ns, sizeof(current_ns)-1);
+    char current_ns[sizeof(((dns_rr_t *)0)->rdata)];   /* holds an rdata string whole */
+    snprintf(current_ns, sizeof(current_ns), "%s", ns);
 
     for (int hop = 0; hop < 32; hop++) {
         if (g_trace)
@@ -45,9 +45,7 @@ static int iterate_resolve(const char *name, uint16_t qtype,
             for (int i = 0; i < r.nadditional; i++) {
                 if (strcasecmp(r.additional[i].name, ns_name) == 0 &&
                     r.additional[i].type == DNS_T_A) {
-                    strncpy(current_ns,
-                            r.additional[i].rdata,
-                            sizeof(current_ns)-1);
+                    snprintf(current_ns, sizeof(current_ns), "%s", r.additional[i].rdata);
                     goto next_hop;
                 }
             }
@@ -55,9 +53,7 @@ static int iterate_resolve(const char *name, uint16_t qtype,
             dns_response_t ns_resp;
             if (iterate_resolve(ns_name, DNS_T_A, &ns_resp, depth+1) == 0 &&
                 ns_resp.nanswers > 0) {
-                strncpy(current_ns,
-                        ns_resp.answers[0].rdata,
-                        sizeof(current_ns)-1);
+                snprintf(current_ns, sizeof(current_ns), "%s", ns_resp.answers[0].rdata);
                 goto next_hop;
             }
             return -1;

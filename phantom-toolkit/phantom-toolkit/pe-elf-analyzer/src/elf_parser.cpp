@@ -173,20 +173,6 @@ int parse_elf(const uint8_t *data, size_t len, bin_info_t *info) {
         if (p_type == PT_DYNAMIC && p_offset + p_filesz <= len && info->nimports < MAX_IMPORTS) {
             if (info->bits == 64) {
                 const auto *dyn = reinterpret_cast<const dyn64 *>(data + p_offset);
-                // Find strtab
-                uint64_t strtab_off = 0;
-                for (int j = 0; dyn[j].d_tag != DT_NULL; j++) {
-                    if (dyn[j].d_tag == 5) { // DT_STRTAB
-                        // Find raw offset via section
-                        for (int k = 0; k < info->nsections; k++) {
-                            if (info->sections[k].vaddr == dyn[j].d_val) {
-                                // approximate offset
-                                strtab_off = dyn[j].d_val;
-                                break;
-                            }
-                        }
-                    }
-                }
                 for (int j = 0; dyn[j].d_tag != DT_NULL && info->nimports < MAX_IMPORTS; j++) {
                     if (dyn[j].d_tag == DT_NEEDED) {
                         snprintf(info->imports[info->nimports].dll,

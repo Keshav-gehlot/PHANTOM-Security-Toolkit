@@ -82,8 +82,11 @@ int main(int argc, char *argv[]) {
     if (g_sock < 0) { perror("socket"); return 1; }
 
     struct ifreq ifr;
-    strncpy(ifr.ifr_name, g_sniff_cfg.interface, IFNAMSIZ-1);
-    ioctl(g_sock, SIOCGIFINDEX, &ifr);
+    memset(&ifr, 0, sizeof(ifr));
+    size_t ilen = strlen(g_sniff_cfg.interface);
+    if (ilen >= IFNAMSIZ) { fprintf(stderr, "interface name too long: %s\n", g_sniff_cfg.interface); return 1; }
+    memcpy(ifr.ifr_name, g_sniff_cfg.interface, ilen + 1);
+    if (ioctl(g_sock, SIOCGIFINDEX, &ifr) < 0) { perror(g_sniff_cfg.interface); return 1; }
 
     struct sockaddr_ll sll = {0};
     sll.sll_family   = AF_PACKET;

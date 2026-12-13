@@ -45,7 +45,7 @@ void extract_strings(const uint8_t *data, size_t len, bin_info_t *info) {
             if (blen >= MIN_STR_LEN && info->nstrings < MAX_STRINGS) {
                 buf[blen] = '\0';
                 auto &e = info->strings[info->nstrings];
-                strncpy(e.value, buf, sizeof(e.value)-1);
+                memcpy(e.value, buf, (size_t)blen + 1);   /* blen < 510 < sizeof(e.value) */
                 e.category = categorise(buf);
                 info->nstrings++;
             }

@@ -97,7 +97,7 @@ static int parse_rr(const uint8_t *pkt, int pktlen, int offset,
     offset = decode_name(pkt, pktlen, offset, name, sizeof(name));
     if (offset < 0 || offset + 10 > pktlen) return -1;
 
-    strncpy(rr->name, name, sizeof(rr->name)-1);
+    memcpy(rr->name, name, sizeof(rr->name));   /* same size, zero-filled */
     rr->type   = ntohs(*(uint16_t *)(pkt + offset));     offset += 2;
     rr->rclass = ntohs(*(uint16_t *)(pkt + offset));     offset += 2;
     rr->ttl    = ntohl(*(uint32_t *)(pkt + offset));     offset += 4;
@@ -121,14 +121,15 @@ static int parse_rr(const uint8_t *pkt, int pktlen, int offset,
         decode_name(pkt, pktlen, offset+2, mx_host, sizeof(mx_host));
         snprintf(rdata, sizeof(rdata), "%u %s", rr->priority, mx_host);
     } else if (rr->type == DNS_T_TXT) {
-        uint8_t tlen = pkt[offset];
-        int copy = tlen < 511 ? tlen : 511;
+        /* First character-string; its length byte may not claim more than the RDATA holds. */
+        int copy = rdlen ? pkt[offset] : 0;
+        if (copy > rdlen - 1) copy = rdlen ? rdlen - 1 : 0;
         memcpy(rdata, pkt + offset + 1, (size_t)copy);
         rdata[copy] = '\0';
     } else {
         snprintf(rdata, sizeof(rdata), "[%u bytes %s]", rdlen, type_str(rr->type));
     }
-    strncpy(rr->rdata, rdata, sizeof(rr->rdata)-1);
+    memcpy(rr->rdata, rdata, sizeof(rr->rdata));   /* same size, zero-filled */
     return offset + rdlen;
 }
 

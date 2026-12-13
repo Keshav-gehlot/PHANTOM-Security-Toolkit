@@ -55,7 +55,7 @@ void safe_input(void) {
     uint64_t canary = g_canary_secret;   /* push canary onto stack */
 
     printf("Enter your name: ");
-    fgets(buf, sizeof(buf), stdin);      /* SAFE: hard limit */
+    if (!fgets(buf, sizeof(buf), stdin)) buf[0] = '\0';   /* SAFE: hard limit; EOF = empty */
     buf[strcspn(buf, "\n")] = '\0';      /* strip newline */
 
     canary_check(canary, __func__);      /* verify canary intact */

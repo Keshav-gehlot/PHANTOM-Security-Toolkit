@@ -54,13 +54,13 @@ static int recv_line(int fd, char *buf, int maxlen, long long deadline, int *tot
 static void parse_query(http_request_t *req) {
     char *q = strchr(req->uri, '?');
     if (q) {
-        strncpy(req->query, q + 1, sizeof(req->query) - 1);
+        snprintf(req->query, sizeof(req->query), "%s", q + 1);   /* uri and query are the same size */
         size_t plen = (size_t)(q - req->uri);
         if (plen >= sizeof(req->path)) plen = sizeof(req->path) - 1;
         memcpy(req->path, req->uri, plen);
         req->path[plen] = '\0';
     } else {
-        strncpy(req->path, req->uri, sizeof(req->path) - 1);
+        snprintf(req->path, sizeof(req->path), "%s", req->uri);
     }
 }
 
@@ -114,10 +114,11 @@ int parse_request(int fd, http_request_t *req, int header_timeout_s) {
         http_header_t *h = &req->headers[req->nheaders++];
         const char *val = colon + 1;          /* may be the terminator */
         while (*val == ' ' || *val == '\t') val++;
-        strncpy(h->key,   line, sizeof(h->key) - 1);
-        h->key[sizeof(h->key) - 1] = '\0';
-        strncpy(h->value, val,  sizeof(h->value) - 1);
-        h->value[sizeof(h->value) - 1] = '\0';
+        /* Too long to store whole: refuse rather than act on a truncated name or value. */
+        size_t klen = strlen(line), vlen = strlen(val);
+        if (klen >= sizeof(h->key) || vlen >= sizeof(h->value)) return 431;
+        memcpy(h->key, line, klen + 1);
+        memcpy(h->value, val, vlen + 1);
     }
 
     /* Body framing: one valid Content-Length or none. Chunked bodies are not supported,

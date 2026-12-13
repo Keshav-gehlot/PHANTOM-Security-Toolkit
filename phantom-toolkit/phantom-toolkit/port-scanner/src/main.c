@@ -41,7 +41,9 @@ static void usage(const char *p) {
 static int parse_ports(const char *spec, uint16_t *ports, int maxports) {
     int n = 0;
     char buf[256];
-    strncpy(buf, spec, sizeof(buf)-1);
+    size_t slen = strlen(spec);
+    if (slen >= sizeof(buf)) return 0;        /* too long: caller reports no valid ports */
+    memcpy(buf, spec, slen + 1);
     char *tok = strtok(buf, ",");
     while (tok && n < maxports) {
         char *dash = strchr(tok, '-');
@@ -67,8 +69,8 @@ int main(int argc, char *argv[]) {
     strncpy(g_scan_cfg.target, argv[1], sizeof(g_scan_cfg.target)-1);
 
     static struct option opts[] = {
-        {"top-ports",required_argument,0,'T'},
-        {"timeout",  required_argument,0,'t'},
+        {"top-ports",required_argument,0,1},   /* not 'T': -sT is -s then -T */
+        {"timeout",  required_argument,0,2},
         {"oJ",       required_argument,0,'J'},
         {"oN",       required_argument,0,'N'},
         {0,0,0,0}
@@ -76,7 +78,7 @@ int main(int argc, char *argv[]) {
 
     int opt, idx;
     char port_spec[256] = "";
-    while ((opt = getopt_long(argc, argv+1, "sSTVOp:", opts, &idx)) != -1) {
+    while ((opt = getopt_long(argc-1, argv+1, "sSTVOp:", opts, &idx)) != -1) {   /* argv+1 holds argc-1 entries */
         switch (opt) {
             case 's':
                 if (optarg && optarg[0]=='S') { g_scan_cfg.syn_scan=1; g_scan_cfg.connect_scan=0; }
@@ -85,9 +87,16 @@ int main(int argc, char *argv[]) {
             case 'S': g_scan_cfg.syn_scan=1; g_scan_cfg.connect_scan=0; break;
             case 'V': g_scan_cfg.service_detect=1; break;
             case 'O': g_scan_cfg.os_detect=1; break;
-            case 'p': strncpy(port_spec, optarg, sizeof(port_spec)-1); break;
-            case 'T': g_scan_cfg.top_ports = atoi(optarg); break;
-            case 't': g_scan_cfg.timeout_ms = atoi(optarg); break;
+            case 'p':   /* refuse rather than silently scan a cut-off list (",8080" -> ",80") */
+                if (strlen(optarg) >= sizeof(port_spec)) {
+                    fprintf(stderr, "Port list too long (max %zu chars)\n", sizeof(port_spec) - 1);
+                    return 1;
+                }
+                memcpy(port_spec, optarg, strlen(optarg) + 1);
+                break;
+            case 'T': g_scan_cfg.connect_scan=1; g_scan_cfg.syn_scan=0; break;
+            case 1:   g_scan_cfg.top_ports = atoi(optarg); break;
+            case 2:   g_scan_cfg.timeout_ms = atoi(optarg); break;
             case 'J': strncpy(g_scan_cfg.output_json,   optarg, sizeof(g_scan_cfg.output_json)-1); break;
             case 'N': strncpy(g_scan_cfg.output_normal, optarg, sizeof(g_scan_cfg.output_normal)-1); break;
         }
@@ -106,6 +115,7 @@ int main(int argc, char *argv[]) {
     if (port_spec[0]) {
         ports  = malloc(65536 * sizeof(uint16_t));
         nports = parse_ports(port_spec, ports, 65535);
+        if (nports <= 0) { fprintf(stderr, "No valid ports in: %s\n", port_spec); free(ports); return 1; }
     } else if (g_scan_cfg.top_ports > 0) {
         int n = g_scan_cfg.top_ports;
         if (n > (int)N_TOP_PORTS) n = (int)N_TOP_PORTS;

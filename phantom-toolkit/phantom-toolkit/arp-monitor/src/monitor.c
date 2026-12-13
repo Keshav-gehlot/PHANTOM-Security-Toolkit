@@ -116,8 +116,11 @@ void arp_monitor_run(void) {
     if (sock < 0) { perror("socket"); exit(1); }
 
     struct ifreq ifr;
-    strncpy(ifr.ifr_name, g_arp_cfg.interface, IFNAMSIZ-1);
-    ioctl(sock, SIOCGIFINDEX, &ifr);
+    memset(&ifr, 0, sizeof(ifr));
+    size_t ilen = strlen(g_arp_cfg.interface);
+    if (ilen >= IFNAMSIZ) { fprintf(stderr, "interface name too long: %s\n", g_arp_cfg.interface); exit(1); }
+    memcpy(ifr.ifr_name, g_arp_cfg.interface, ilen + 1);
+    if (ioctl(sock, SIOCGIFINDEX, &ifr) < 0) { perror(g_arp_cfg.interface); exit(1); }
 
     struct sockaddr_ll sll = {0};
     sll.sll_family   = AF_PACKET;
