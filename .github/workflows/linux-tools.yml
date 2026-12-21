@@ -24,3 +24,7 @@ jobs:
         run: make -C port-scanner test
       - name: phantom-arp scope guardrails (loopback only)
         run: make -C arp-monitor test
+      - name: phantom-dns packet builder/parser unit tests
+        run: make -C dns-resolver test
+      - name: phantom-ids rule matcher unit tests
+        run: make -C ids test

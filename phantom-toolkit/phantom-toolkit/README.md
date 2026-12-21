@@ -49,6 +49,28 @@ sudo apt install build-essential gcc g++ libpcap-dev
 sudo dnf install gcc gcc-c++ libpcap-devel
 ```
 
+### Tests
+
+```bash
+make -C common test          # shared scope guardrail unit tests
+make -C port-scanner test    # CLI + scope guardrails (loopback only)
+make -C arp-monitor test     # scope guardrails (loopback only)
+make -C dns-resolver test    # DNS packet builder/parser (synthetic packets)
+make -C ids test             # IDS rule matcher (synthetic frames; no pcap)
+make -C httpd test           # path safety, parser and end-to-end checks
+```
+
+`dns-resolver/tests/test_packet.c` builds and parses synthetic DNS messages:
+label and wire-name length limits, compression pointers and loops, truncated
+questions and answers, RDATA length checks, and clamped TXT strings.
+`ids/tests/test_rules.c` feeds synthetic Ethernet/IPv4/TCP/ICMP frames to
+`rules.c` and checks SYN/ICMP thresholds, HTTP-on-non-standard-port and
+suspicious-port alerts, plus malformed inputs: bad version/IHL, impossible
+`tot_len`, fragments, short TCP headers, invalid data offsets and payloads
+past the IP length. The unit tests also build with MinGW on Windows (IDS
+uses the test-only shim headers in `ids/tests/shim`); `phantom-dns` and
+`phantom-ids` themselves still require Linux.
+
 ---
 
 ## Usage
