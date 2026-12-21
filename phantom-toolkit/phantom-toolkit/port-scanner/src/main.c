@@ -6,7 +6,7 @@
 #include <getopt.h>
 #include <arpa/inet.h>
 #include "../include/scanner.h"
-#include "../common/scope.h"
+#include "../../common/scope.h"
 
 scan_config_t g_scan_cfg;
 

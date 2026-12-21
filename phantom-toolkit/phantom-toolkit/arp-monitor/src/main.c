@@ -4,7 +4,7 @@
 #include <string.h>
 #include <getopt.h>
 #include "../include/arp.h"
-#include "../common/scope.h"
+#include "../../common/scope.h"
 
 static void usage(const char *p) {
     fprintf(stderr,
