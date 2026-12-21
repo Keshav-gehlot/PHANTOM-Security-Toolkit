@@ -30,3 +30,22 @@ for examples.
 cmake -B build -S . -GNinja -DCMAKE_TOOLCHAIN_FILE=[path-to-vcpkg]/scripts/buildsystems/vcpkg.cmake
 cmake --build build
 ```
+
+On Windows, install MinGW-w64, CMake, and Ninja, then install OpenSSL with
+vcpkg's `x64-mingw-dynamic` triplet before configuring:
+
+```powershell
+Push-Location $env:TEMP
+vcpkg install openssl:x64-mingw-dynamic
+Pop-Location
+cmake -S . -B build -G Ninja `
+  -DCMAKE_C_COMPILER=gcc -DCMAKE_CXX_COMPILER=g++ `
+  -DCMAKE_TOOLCHAIN_FILE="$env:VCPKG_ROOT/scripts/buildsystems/vcpkg.cmake" `
+  -DVCPKG_TARGET_TRIPLET=x64-mingw-dynamic `
+  -DVCPKG_MANIFEST_MODE=OFF
+cmake --build build --parallel
+```
+
+The `windows-build` GitHub Actions workflow runs this configuration on
+`windows-latest`. It builds the CMake desktop application; the Linux tools
+under `phantom-toolkit/phantom-toolkit/` remain covered by `linux-tools`.
