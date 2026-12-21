@@ -16,6 +16,15 @@ A modular C/C++ offensive/defensive security toolkit built from scratch on Windo
 11. Wi-Fi Scanner
 12. Process Inspector
 
+## Authorised-scope guardrails
+
+The Linux tools `phantom-scan` and `phantom-arp` check their targets before
+sending anything. Non-public addresses (loopback, RFC1918, link-local, CGNAT)
+are allowed by default; `--scope FILE` restricts them to an explicit CIDR
+allowlist; public addresses are refused unless `--authorised-scope` is given.
+Each run logs the scope it used. See `phantom-toolkit/phantom-toolkit/README.md`
+for examples.
+
 ## Build
 ```cmd
 cmake -B build -S . -GNinja -DCMAKE_TOOLCHAIN_FILE=[path-to-vcpkg]/scripts/buildsystems/vcpkg.cmake

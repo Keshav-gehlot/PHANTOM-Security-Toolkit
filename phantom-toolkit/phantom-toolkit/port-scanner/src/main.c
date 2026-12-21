@@ -6,6 +6,7 @@
 #include <getopt.h>
 #include <arpa/inet.h>
 #include "../include/scanner.h"
+#include "../common/scope.h"
 
 scan_config_t g_scan_cfg;
 
@@ -34,7 +35,12 @@ static void usage(const char *p) {
         "  --top-ports N Scan top N ports\n"
         "  --timeout ms  Per-port timeout (default: 1000)\n"
         "  --oJ <file>   JSON output\n"
-        "  --oN <file>   Normal output\n", p);
+        "  --oN <file>   Normal output\n"
+        "  --scope <file>       CIDR allowlist (one IP/CIDR per line); target must match\n"
+        "  --authorised-scope   Allow public addresses (written permission required)\n"
+        "  --check-scope        Validate target against the scope and exit (no scan)\n"
+        "Public addresses are refused unless --authorised-scope is given. The active\n"
+        "scope is logged with every run.\n", p);
     exit(1);
 }
 
@@ -73,11 +79,17 @@ int main(int argc, char *argv[]) {
         {"timeout",  required_argument,0,2},
         {"oJ",       required_argument,0,'J'},
         {"oN",       required_argument,0,'N'},
+        {"scope",    required_argument,0,3},
+        {"authorised-scope", no_argument,0,4},
+        {"check-scope",      no_argument,0,5},
         {0,0,0,0}
     };
 
     int opt, idx;
     char port_spec[256] = "";
+    char scope_file[256] = "";
+    int authorised_scope = 0;
+    int check_scope = 0;
     while ((opt = getopt_long(argc-1, argv+1, "sSTVOp:", opts, &idx)) != -1) {   /* argv+1 holds argc-1 entries */
         switch (opt) {
             case 's':
@@ -99,6 +111,15 @@ int main(int argc, char *argv[]) {
             case 2:   g_scan_cfg.timeout_ms = atoi(optarg); break;
             case 'J': strncpy(g_scan_cfg.output_json,   optarg, sizeof(g_scan_cfg.output_json)-1); break;
             case 'N': strncpy(g_scan_cfg.output_normal, optarg, sizeof(g_scan_cfg.output_normal)-1); break;
+            case 3:
+                if (strlen(optarg) >= sizeof(scope_file)) {
+                    fprintf(stderr, "Scope file path too long (max %zu chars)\n", sizeof(scope_file) - 1);
+                    return 1;
+                }
+                memcpy(scope_file, optarg, strlen(optarg) + 1);
+                break;
+            case 4: authorised_scope = 1; break;
+            case 5: check_scope = 1; break;
         }
     }
 
@@ -107,6 +128,33 @@ int main(int argc, char *argv[]) {
         fprintf(stderr, "Invalid IP address: %s\n", g_scan_cfg.target);
         return 1;
     }
+
+    /* Authorised-scope guardrail: runs before any packet is sent. */
+    scope_policy_t scope;
+    scope_policy_init(&scope);
+    char scope_err[SCOPE_MSG_LEN];
+    if (scope_file[0] &&
+        scope_load_file(&scope, scope_file, scope_err, sizeof(scope_err)) != 0) {
+        fprintf(stderr, "Scope error: %s\n", scope_err);
+        return 1;
+    }
+    char scope_desc[SCOPE_SOURCE_LEN + 80];
+    scope_describe(&scope, scope_desc, sizeof(scope_desc));
+    char scope_reason[SCOPE_MSG_LEN];
+    int allowed = scope_target_allowed(&scope, ntohl(g_scan_cfg.target_ip),
+                                       authorised_scope,
+                                       scope_reason, sizeof(scope_reason));
+    printf("Scope: %s | authorised-scope: %s | target %s: %s%s%s\n",
+           scope_desc, authorised_scope ? "yes" : "no", g_scan_cfg.target,
+           allowed ? "allowed" : "REFUSED (",
+           allowed ? "" : scope_reason,
+           allowed ? "" : ")");
+    fflush(stdout);
+    if (!allowed) {
+        fprintf(stderr, "Refusing to scan %s: %s\n", g_scan_cfg.target, scope_reason);
+        return 2;
+    }
+    if (check_scope) return 0;
 
     /* Build port list */
     uint16_t *ports;

@@ -1,5 +1,6 @@
 # Build directories
 build/
+build-*/
 bin/
 out/
 CMakeSettings.json
@@ -36,3 +37,6 @@ keylog_*.txt
 *.opensdf
 phantom-toolkit/phantom-toolkit/httpd/tests/test_pathsafe
 phantom-toolkit/phantom-toolkit/httpd/tests/test_parser
+phantom-toolkit/phantom-toolkit/common/tests/test_scope
+phantom-toolkit/phantom-toolkit/dns-resolver/tests/test_packet
+phantom-toolkit/phantom-toolkit/ids/tests/test_rules

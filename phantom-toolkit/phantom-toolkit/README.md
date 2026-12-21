@@ -81,7 +81,24 @@ Static files are served only from inside `--root`. The request path is percent-d
 
 # SYN stealth scan (root required)
 sudo ./port-scanner/phantom-scan 192.168.1.1 -sS --top-ports 100 --oJ out.json
+
+# Explicit CIDR allowlist: the target must match one of the ranges
+./port-scanner/phantom-scan 192.168.1.10 -p 22,80 --scope scope.txt
+
+# Validate a target against the scope without sending any packets
+./port-scanner/phantom-scan 127.0.0.1 --scope scope.txt --check-scope
+
+# Public addresses need an explicit acknowledgement (written permission only)
+./port-scanner/phantom-scan 203.0.113.10 --scope scope.txt --authorised-scope
 ```
+
+`phantom-scan` runs a scope check before it opens a socket. By default only
+loopback, RFC1918, link-local and CGNAT addresses are allowed. `--scope FILE`
+adds an explicit allowlist (one IP or CIDR per line, `#` comments and blank
+lines ignored). Any public address is refused with exit code 2 unless
+`--authorised-scope` is also given; public ranges in a scope file still need
+that flag. Every run prints a `Scope:` line (also visible in `--check-scope`
+output) so the authorisation used is recorded with the results.
 
 ### 5. DNS Resolver
 ```bash
@@ -113,7 +130,25 @@ sudo ./arp-monitor/phantom-arp --mode monitor -i eth0 -v
 # Spoof mode — educational MITM demo (authorized networks ONLY)
 sudo ./arp-monitor/phantom-arp --mode spoof -i eth0 \
      --target 192.168.1.100 --gateway 192.168.1.1
+
+# Explicit allowlist and a dry run that checks both addresses
+sudo ./arp-monitor/phantom-arp --mode spoof -i eth0 \
+     --target 192.168.1.100 --gateway 192.168.1.1 \
+     --scope scope.txt --check-scope
+
+# Public addresses additionally require --authorised-scope
+sudo ./arp-monitor/phantom-arp --mode spoof -i eth0 \
+     --target 203.0.113.10 --gateway 203.0.113.10 \
+     --scope scope.txt --authorised-scope
 ```
+
+Spoof mode applies the same guardrail to both `--target` and `--gateway`:
+non-public addresses are allowed by default, `--scope FILE` restricts them to
+an explicit CIDR allowlist, and public addresses are refused (exit code 2)
+unless `--authorised-scope` is given. The scope is printed and written to the
+anomaly log at startup. Monitor mode is passive; it logs the scope but does not
+target anything. `--check-scope` validates the addresses and exits without
+opening a socket or sending ARP packets.
 
 ### 8. PE/ELF Analyzer
 ```bash
@@ -144,6 +179,10 @@ These tools are for **educational and authorized testing only**.
 - IDS, sniffer, port scanner: use only on networks you own or have permission to test
 - ARP spoofer: illegal to use on networks without explicit written permission
 - BOF study: `vuln` is intentionally vulnerable — do not expose it
+
+`phantom-scan` and `phantom-arp` enforce this in code: they refuse public
+targets unless `--authorised-scope` is given, and `--scope FILE` restricts them
+to an explicit CIDR allowlist. The active scope is logged with every run.
 
 ---
 
